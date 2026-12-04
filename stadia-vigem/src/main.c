@@ -92,6 +92,8 @@ SHORT FORCEINLINE _map_byte_to_short(BYTE value, BOOL inverted)
  * the hold time; only one of the two is sent.
  * The value Screenshot saves a PNG of the screen to the Screenshots folder instead of sending keys; it works in games
  * that block the Windows key, where Win+PrintScreen does nothing.
+ * VirtualPad=off in a section keeps the virtual controller at rest while that program is in the foreground (see
+ * virtual_pad_enabled).
  */
 #define SETTINGS_FILE_NAME TEXT("stadia-vigem.ini")
 #define MAX_SHORTCUT_KEYS 4
@@ -289,6 +291,33 @@ static void settings_section(LPTSTR section, DWORD size)
         return;
     }
     lstrcpyn(section, TEXT("default"), size);
+}
+
+/*
+ * VirtualPad=off in the foreground program's section keeps the virtual Xbox 360 controller at rest, for games that
+ * read the Stadia controller themselves and would otherwise get every input twice. Checked at most every
+ * VIRTUAL_PAD_CHECK_MS, because this runs for every controller report.
+ */
+#define VIRTUAL_PAD_CHECK_MS 250
+
+static volatile BOOL virtual_pad_off;
+static volatile ULONGLONG virtual_pad_checked_at;
+
+static BOOL virtual_pad_enabled()
+{
+    ULONGLONG now = GetTickCount64();
+    if (now - virtual_pad_checked_at >= VIRTUAL_PAD_CHECK_MS)
+    {
+        TCHAR section[MAX_PATH];
+        TCHAR value[16];
+
+        virtual_pad_checked_at = now;
+        settings_section(section, MAX_PATH);
+        GetPrivateProfileString(section, TEXT("VirtualPad"), TEXT("on"), value, ARRAYSIZE(value), settings_path);
+        trim(value);
+        virtual_pad_off = lstrcmpi(value, TEXT("off")) == 0;
+    }
+    return !virtual_pad_off;
 }
 
 static void lookup_shortcuts(int button, struct shortcut *tap, struct shortcut *hold)
@@ -677,7 +706,18 @@ static void stadia_controller_update_cb(struct stadia_controller *controller, st
         }
     }
 
-    if (vigem_connected)
+    if (vigem_connected && !virtual_pad_enabled())
+    {
+        // Send the rest state once; the game reads the Stadia controller itself
+        XUSB_REPORT rest;
+        XUSB_REPORT_INIT(&rest);
+        if (memcmp(&active_device->tgt_report, &rest, sizeof(rest)) != 0)
+        {
+            active_device->tgt_report = rest;
+            vigem_target_x360_update(vigem_client, active_device->tgt_device, rest);
+        }
+    }
+    else if (vigem_connected)
     {
         active_device->tgt_report.wButtons = 0;
         active_device->tgt_report.wButtons |= (state->buttons & STADIA_BUTTON_UP) != 0 ? XUSB_GAMEPAD_DPAD_UP : 0;

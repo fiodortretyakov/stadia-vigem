@@ -15,7 +15,11 @@ All found devices are displayed in the tray icon context menu. Manual device res
 These two buttons have no Xbox 360 counterpart, so they send keyboard shortcuts instead, set per game in `stadia-vigem.ini` next to the executable (see [the example](stadia-vigem/stadia-vigem.ini)). The file is read on every press, so changes apply at once. A button can also have a second shortcut for holding it (`CaptureHold`, `AssistantHold`); the plain one is then sent on a short press. The value `Screenshot` saves a PNG of the screen to the Screenshots folder (it works in games that block the Windows key, unlike Win+PrintScreen). The example takes a screenshot on a short Capture press and sends F9 when Capture is held for 1 second, and in Prey maps quick save (Capture, F5) and quick load (Assistant held for 1 second, F9). A game's own section replaces `[default]`; without a matching section, both buttons do nothing.
 
 ## Double input
-Stadia-ViGEm creates a virtual Xbox 360 controller which results in double input issues when some applications will read input from both the virtual and the real Stadia controller. To avoid this, install [HidHide](https://github.com/ViGEm/HidHide) and configure it as follows:
+Stadia-ViGEm creates a virtual Xbox 360 controller which results in double input issues when some applications will read input from both the virtual and the real Stadia controller.
+
+For a game that supports the Stadia controller itself, add `VirtualPad=off` to its section in `stadia-vigem.ini` (for example `[Brotato.exe]`): while that game is in the foreground, the virtual controller stays at rest and the game reads only the real one. This needs no driver, so it also works where HidHide is not available (Windows on ARM).
+
+To hide the real controller from every application instead, install [HidHide](https://github.com/ViGEm/HidHide) and configure it as follows:
  - Open HidHide Configuration Client
  - On Applications tab:
    - Click "+" button
